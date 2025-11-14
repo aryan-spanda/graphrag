@@ -7,7 +7,6 @@
 .env.development.local
 .env.test.local
 .env.production.local
-.env.*
 
 # Docker environment files
 docker/docker.env

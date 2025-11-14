@@ -437,6 +437,51 @@ async def test_sample_default():
         logger.error(f"Error starting sample text processing: {str(e)}")
         raise HTTPException(status_code=500, detail=str(e))
 
+@app.post("/api/ingest-with-config")
+async def ingest_with_config(
+    source_paths: List[str],
+    weaviate_collection: str,
+    course_label: Optional[str] = None,
+    course_graph_type: Optional[str] = None
+):
+    """
+    Ingest documents with full configuration override (no .env changes needed)
+    
+    Args:
+        source_paths: List of file/folder paths to process
+        weaviate_collection: Weaviate collection name
+        course_label: Course label for Neo4j (e.g., "EEE_F111")
+        course_graph_type: Graph type ("Overview" or "Materials")
+    """
+    try:
+        logger.info(f"Ingesting with custom config: paths={source_paths}, collection={weaviate_collection}, course={course_label}, type={course_graph_type}")
+        
+        # Create temporary settings with overrides
+        temp_settings = Settings()
+        temp_settings.source_paths = source_paths
+        temp_settings.vector_db_config["index_name"] = weaviate_collection
+        if course_label:
+            temp_settings.course_label = course_label
+        if course_graph_type:
+            temp_settings.course_graph_type = course_graph_type
+        
+        # Create a new backend instance with custom settings
+        from backend import FlexibleGraphRAGBackend
+        temp_backend = FlexibleGraphRAGBackend(settings=temp_settings)
+        
+        # Start ingestion
+        result = await temp_backend.ingest_documents(
+            data_source="filesystem",
+            paths=source_paths
+        )
+        
+        logger.info(f"Ingestion started with processing ID: {result['processing_id']}")
+        return result
+        
+    except Exception as e:
+        logger.error(f"Error in ingest-with-config: {str(e)}")
+        raise HTTPException(status_code=500, detail=str(e))
+
 @app.post("/api/ingest-text")
 async def ingest_custom_text(request: TextIngestRequest):
     """Start async text ingestion and return processing ID."""
@@ -620,6 +665,253 @@ async def get_graph_data(limit: int = 50):
             
     except Exception as e:
         return {"error": f"Error fetching graph data: {str(e)}"}
+
+
+@app.get("/api/neo4j-courses")
+async def list_neo4j_courses():
+    """
+    List all available courses in Neo4j by detecting unique course labels.
+    
+    Returns:
+        List of courses with their metadata
+    """
+    try:
+        # Initialize system if needed
+        if not hasattr(backend_instance, '_system') or backend_instance._system is None:
+            logger.info("Initializing system for Neo4j query...")
+            backend_instance.system  # This triggers lazy initialization
+        
+        if not hasattr(backend_instance.system, 'graph_store') or backend_instance.system.graph_store is None:
+            raise HTTPException(status_code=503, detail="Graph database not configured")
+        
+        graph_store = backend_instance.system.graph_store
+        
+        # Verify it's Neo4j
+        graph_store_type = type(graph_store).__name__
+        if "Neo4j" not in graph_store_type:
+            raise HTTPException(status_code=400, detail=f"This endpoint requires Neo4j (detected: {graph_store_type})")
+        
+        # Query to find all course labels (labels that also have Overview or Materials)
+        query = """
+        CALL db.labels() YIELD label
+        WHERE label <> 'Overview' AND label <> 'Materials'
+        WITH label
+        MATCH (n)
+        WHERE n:`Overview` OR n:`Materials`
+        WITH DISTINCT labels(n) as all_labels
+        UNWIND all_labels as label
+        WITH label
+        WHERE label <> 'Overview' AND label <> 'Materials'
+        WITH DISTINCT label as course_label
+        OPTIONAL MATCH (overview_node:`Overview`)
+        WHERE overview_node:`{course_label}`
+        WITH course_label, count(DISTINCT overview_node) as overview_count
+        OPTIONAL MATCH (materials_node:`Materials`)
+        WHERE materials_node:`{course_label}`
+        RETURN 
+            course_label,
+            overview_count,
+            count(DISTINCT materials_node) as materials_count
+        """
+        
+        # Simplified query - just find nodes with course_id property
+        simple_query = """
+        MATCH (n)
+        WHERE n.course_id IS NOT NULL
+        RETURN DISTINCT 
+            n.course_id as course_id,
+            count(*) as node_count
+        ORDER BY course_id
+        """
+        
+        result = graph_store.structured_query(simple_query)
+        
+        courses = []
+        for row in result:
+            course_id = row['course_id']
+            
+            # Get overview and materials counts
+            overview_query = f"""
+            MATCH (n:`{course_id}`:Overview)
+            RETURN count(n) as count
+            """
+            materials_query = f"""
+            MATCH (n:`{course_id}`:Materials)
+            RETURN count(n) as count
+            """
+            
+            overview_result = graph_store.structured_query(overview_query)
+            materials_result = graph_store.structured_query(materials_query)
+            
+            overview_count = overview_result[0]['count'] if overview_result else 0
+            materials_count = materials_result[0]['count'] if materials_result else 0
+            
+            if overview_count > 0 or materials_count > 0:
+                courses.append({
+                    'id': course_id,
+                    'name': course_id.replace('_', '-'),  # Convert EEE_F111 to EEE-F111
+                    'code': course_id,
+                    'overview_nodes': overview_count,
+                    'materials_nodes': materials_count,
+                    'has_overview': overview_count > 0,
+                    'has_materials': materials_count > 0
+                })
+        
+        return {'courses': courses}
+        
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.error(f"Error listing Neo4j courses: {e}")
+        raise HTTPException(status_code=500, detail=f"Error listing courses: {str(e)}")
+
+
+@app.get("/api/courses/{course_id}/neo4j-graph")
+async def get_neo4j_course_graph(course_id: str, graph_type: str = "Overview", limit: int = 100):
+    """
+    Get Neo4j graph data for a specific course for visualization.
+    
+    Args:
+        course_id: Course identifier (e.g., "EEE_F111")
+        graph_type: Type of graph - "Overview" or "Materials" (default: "Overview")
+        limit: Maximum number of nodes to return (default: 100)
+    
+    Returns:
+        Graph data with nodes and edges in vis-network format
+    """
+    try:
+        # Initialize system if needed
+        if not hasattr(backend_instance, '_system') or backend_instance._system is None:
+            logger.info("Initializing system for Neo4j query...")
+            backend_instance.system  # This triggers lazy initialization
+        
+        if not hasattr(backend_instance.system, 'graph_store') or backend_instance.system.graph_store is None:
+            raise HTTPException(status_code=503, detail="Graph database not configured")
+        
+        graph_store = backend_instance.system.graph_store
+        
+        # Verify it's Neo4j
+        graph_store_type = type(graph_store).__name__
+        if "Neo4j" not in graph_store_type:
+            raise HTTPException(status_code=400, detail=f"This endpoint requires Neo4j (detected: {graph_store_type})")
+        
+        # Query nodes and relationships for the course
+        # For Overview, show only main TOPIC nodes (not SUB_TOPIC, FILE, CRITERION, etc.)
+        # For Materials, show all entity types for detailed content
+        if graph_type == "Overview":
+            nodes_query = f"""
+            MATCH (n:`{course_id}`:`{graph_type}`)
+            WHERE n:TOPIC 
+              AND NOT n:SUB_TOPIC 
+              AND NOT n:FILE 
+              AND NOT n:CRITERION
+              AND NOT n:REFERENCE_MATERIAL
+              AND NOT n:FILE_PATH
+            RETURN 
+                id(n) as id, 
+                labels(n) as labels, 
+                properties(n) as props
+            ORDER BY n.name
+            """
+        else:
+            nodes_query = f"""
+            MATCH (n:`{course_id}`:`{graph_type}`)
+            RETURN 
+                id(n) as id, 
+                labels(n) as labels, 
+                properties(n) as props
+            LIMIT {limit}
+            """
+        
+        nodes_result = graph_store.structured_query(nodes_query)
+        
+        # Get relationships between these nodes
+        # For Overview, only show relationships between main TOPIC nodes
+        if graph_type == "Overview":
+            rels_query = f"""
+            MATCH (a:`{course_id}`:`{graph_type}`)-[r]->(b:`{course_id}`:`{graph_type}`)
+            WHERE a:TOPIC AND b:TOPIC
+              AND NOT a:SUB_TOPIC AND NOT b:SUB_TOPIC
+              AND NOT a:FILE AND NOT b:FILE
+              AND NOT a:CRITERION AND NOT b:CRITERION
+              AND NOT a:REFERENCE_MATERIAL AND NOT b:REFERENCE_MATERIAL
+              AND NOT a:FILE_PATH AND NOT b:FILE_PATH
+            RETURN 
+                id(a) as from_id,
+                id(b) as to_id,
+                type(r) as rel_type,
+                properties(r) as props
+            LIMIT {limit * 2}
+            """
+        else:
+            rels_query = f"""
+            MATCH (a:`{course_id}`:`{graph_type}`)-[r]->(b:`{course_id}`:`{graph_type}`)
+            RETURN 
+                id(a) as from_id,
+                id(b) as to_id,
+                type(r) as rel_type,
+                properties(r) as props
+            LIMIT {limit * 2}
+            """
+        
+        rels_result = graph_store.structured_query(rels_query)
+        
+        # Transform to vis-network format
+        nodes = []
+        for node in nodes_result:
+            # Extract entity type from labels (exclude course and graph type labels)
+            entity_labels = [l for l in node['labels'] if l not in [course_id, graph_type]]
+            entity_type = entity_labels[0] if entity_labels else 'ENTITY'
+            
+            # Get display name from properties
+            props = node['props']
+            label = props.get('name', props.get('label', props.get('id', f"Node {node['id']}")))
+            
+            # Color by entity type
+            colors = {
+                'TOPIC': '#4a90e2',
+                'CONCEPT': '#50c878',
+                'PERSON': '#ff6b6b',
+                'TECHNOLOGY': '#ffd93d',
+                'ORGANIZATION': '#a29bfe',
+                'LOCATION': '#fd79a8',
+                'EVENT': '#74b9ff'
+            }
+            
+            nodes.append({
+                'id': node['id'],
+                'label': label,
+                'group': entity_type,
+                'title': f"{entity_type}: {label}",
+                'color': colors.get(entity_type, '#95a5a6'),
+                'properties': props
+            })
+        
+        edges = []
+        for rel in rels_result:
+            edges.append({
+                'from': rel['from_id'],
+                'to': rel['to_id'],
+                'label': rel['rel_type'],
+                'title': rel['rel_type'],
+                'arrows': 'to',
+                'properties': rel.get('props', {})
+            })
+        
+        return {
+            'course': course_id,
+            'graph_type': graph_type,
+            'nodes': nodes,
+            'edges': edges,
+            'node_count': len(nodes),
+            'edge_count': len(edges)
+        }
+        
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.error(f"Error fetching Neo4j graph for course {course_id}: {e}")
+        raise HTTPException(status_code=500, detail=f"Error fetching graph data: {str(e)}")
 
 @app.get("/api/python-info")
 async def python_info():

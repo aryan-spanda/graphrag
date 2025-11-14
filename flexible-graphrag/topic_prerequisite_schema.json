@@ -1,0 +1,33 @@
+{
+  "entities": [
+    {
+      "label": "TOPIC",
+      "description": "Main course topics or modules from the handout that represent major learning areas",
+      "properties": [
+        {"name": "name", "type": "STRING", "description": "The topic name"},
+        {"name": "description", "type": "STRING", "description": "Brief description of what this topic covers"}
+      ]
+    }
+  ],
+  "relations": [
+    {
+      "label": "PREREQUISITE_FOR",
+      "source_label": "TOPIC",
+      "target_label": "TOPIC",
+      "description": "Indicates that the source topic must be learned before the target topic. Extract this when topics are mentioned in sequence or when one topic builds upon another.",
+      "properties": []
+    },
+    {
+      "label": "RELATED_TO",
+      "source_label": "TOPIC",
+      "target_label": "TOPIC",
+      "description": "Indicates topics that are conceptually related or mentioned together",
+      "properties": []
+    }
+  ],
+  "strict": false,
+  "validation_schema": {
+    "allowed_labels": ["TOPIC"],
+    "allowed_relationships": ["PREREQUISITE_FOR", "RELATED_TO"]
+  }
+}

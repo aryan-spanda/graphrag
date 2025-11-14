@@ -1,0 +1,147 @@
+.graph-container {
+  height: calc(100vh - 120px);
+  display: flex;
+  flex-direction: column;
+}
+
+.graph-header {
+  padding: 20px 24px;
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  background: white;
+  border-bottom: 1px solid #eef0f6;
+}
+
+.graph-header h2 {
+  margin: 0;
+  flex: 1;
+}
+
+.graph-content {
+  flex: 1;
+  display: flex;
+  background: white;
+}
+
+.network-canvas {
+  flex: 1;
+  background: #fafbfc;
+}
+
+.sidebar {
+  width: 380px;
+  padding: 20px;
+  background: #fbfcfd;
+  border-left: 1px solid #eef0f6;
+  overflow-y: auto;
+}
+
+.legend {
+  margin-bottom: 16px;
+}
+
+.legend h3 {
+  margin: 0 0 12px 0;
+  font-size: 16px;
+}
+
+.legend-items {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.legend-pill {
+  padding: 6px 12px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.pill-circuits {
+  background: #f9f2d9;
+  border: 1px solid #f1e2b8;
+}
+
+.pill-machines {
+  background: #fbe9ef;
+  border: 1px solid #f6d1db;
+}
+
+.pill-digital {
+  background: #eaf8ef;
+  border: 1px solid #cfecd6;
+}
+
+.pill-electronics {
+  background: #fff4de;
+  border: 1px solid #ffe9c6;
+}
+
+.legend hr {
+  margin: 12px 0;
+  border: none;
+  border-top: 1px solid #eef2f6;
+}
+
+.legend-note {
+  font-size: 11px;
+  color: #566270;
+}
+
+.topic-details {
+  animation: slideIn 0.3s ease;
+}
+
+@keyframes slideIn {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.topic-details h3 {
+  margin: 0 0 12px 0;
+  color: #1f2d3d;
+  font-size: 18px;
+}
+
+.topic-description {
+  color: #4b5563;
+  font-size: 13px;
+  line-height: 1.5;
+  margin-bottom: 16px;
+}
+
+.prerequisites {
+  background: #f8f9fa;
+  padding: 12px;
+  border-radius: 8px;
+  margin-bottom: 16px;
+}
+
+.prerequisites h4 {
+  margin: 0 0 8px 0;
+  font-size: 14px;
+  color: #2b2f4a;
+}
+
+.prerequisites ul {
+  margin: 0;
+  padding-left: 18px;
+}
+
+.prerequisites li {
+  margin: 4px 0;
+  font-size: 13px;
+}
+
+.topic-details .btn-primary {
+  width: 100%;
+}

@@ -125,6 +125,10 @@ an aristocratic family that rules the planet Caladan, the rainy planet, since 10
     enable_knowledge_graph: bool = Field(True, description="Enable knowledge graph extraction for graph functionality")
     kg_extractor_type: str = Field("schema", description="Type of KG extractor: 'simple', 'schema', or 'dynamic'")
     
+    # Multi-course support - course-specific labels for Neo4j
+    course_label: Optional[str] = Field(None, description="Course label prefix for multi-tenancy (e.g., 'EEE_F111')")
+    course_graph_type: Optional[str] = Field(None, description="Graph type within course ('Overview' or 'Materials')")
+    
     
     # Database connection parameters
     vector_db_config: Dict[str, Any] = {}

@@ -1,0 +1,45 @@
+.practice-header {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  margin-bottom: 24px;
+}
+
+.practice-header h2 {
+  margin: 0;
+  flex: 1;
+}
+
+.practice-placeholder {
+  padding: 24px;
+}
+
+.practice-placeholder h3 {
+  margin: 0 0 16px 0;
+  color: #667eea;
+}
+
+.practice-placeholder ul,
+.practice-placeholder ol {
+  margin: 16px 0;
+  padding-left: 24px;
+}
+
+.practice-placeholder li {
+  margin: 8px 0;
+  line-height: 1.6;
+}
+
+.integration-note {
+  background: #f0f7ff;
+  border-left: 4px solid #4a90e2;
+  padding: 16px;
+  margin-top: 24px;
+  border-radius: 4px;
+}
+
+.integration-note strong {
+  display: block;
+  margin-bottom: 12px;
+  color: #1f2d3d;
+}

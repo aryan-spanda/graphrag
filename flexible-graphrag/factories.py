@@ -1,44 +1,17 @@
 from typing import Dict, Any
 import logging
+import os
 
-from llama_index.llms.openai import OpenAI
-from llama_index.llms.ollama import Ollama
-from llama_index.llms.gemini import Gemini
-from llama_index.llms.azure_openai import AzureOpenAI
-from llama_index.llms.anthropic import Anthropic
-from llama_index.embeddings.openai import OpenAIEmbedding
-from llama_index.embeddings.ollama import OllamaEmbedding
-from llama_index.embeddings.azure_openai import AzureOpenAIEmbedding
-from llama_index.vector_stores.neo4jvector import Neo4jVectorStore
-from llama_index.vector_stores.qdrant import QdrantVectorStore
-from llama_index.vector_stores.elasticsearch import ElasticsearchStore, AsyncBM25Strategy
-from llama_index.vector_stores.opensearch import OpensearchVectorStore, OpensearchVectorClient
-from llama_index.graph_stores.neo4j import Neo4jPropertyGraphStore
-from llama_index.graph_stores.kuzu import KuzuPropertyGraphStore
-from llama_index.graph_stores.falkordb import FalkorDBPropertyGraphStore
-from llama_index.graph_stores.memgraph import MemgraphPropertyGraphStore
-from llama_index.graph_stores.nebula.nebula_property_graph import (
-    NebulaPropertyGraphStore,
-)
-from llama_index.graph_stores.neptune.analytics_property_graph import (
-    NeptuneAnalyticsPropertyGraphStore,
-)
-from llama_index.graph_stores.neptune.database_property_graph import (
-    NeptuneDatabasePropertyGraphStore,
-)
-
-from llama_index.graph_stores.arcadedb import ArcadeDBPropertyGraphStore
-
+# Core imports (always needed)
 from llama_index.retrievers.bm25 import BM25Retriever
 from llama_index.core.storage.docstore import SimpleDocumentStore
-from qdrant_client import QdrantClient, AsyncQdrantClient
-import kuzu
-import os
 
 from config import LLMProvider, VectorDBType, GraphDBType, SearchDBType
 
-# Import Neptune Analytics wrapper from separate module
-from neptune_analytics_wrapper import NeptuneAnalyticsNoVectorWrapper
+logger = logging.getLogger(__name__)
+
+# Lazy imports - only import what's actually configured
+# This allows minimal requirements to work
 
 logger = logging.getLogger(__name__)
 
@@ -97,6 +70,7 @@ class LLMFactory:
         logger.info(f"Creating LLM with provider: {provider}")
         
         if provider == LLMProvider.OPENAI:
+            from llama_index.llms.openai import OpenAI
             return OpenAI(
                 model=config.get("model", "gpt-4o-mini"),
                 temperature=config.get("temperature", 0.1),
@@ -106,6 +80,7 @@ class LLMFactory:
             )
         
         elif provider == LLMProvider.OLLAMA:
+            from llama_index.llms.ollama import Ollama
             model = config.get("model", "llama3.1:8b")
             base_url = config.get("base_url", "http://localhost:11434")
             timeout = config.get("timeout", 300.0)
@@ -118,6 +93,7 @@ class LLMFactory:
             )
         
         elif provider == LLMProvider.GEMINI:
+            from llama_index.llms.gemini import Gemini
             return Gemini(
                 model=config.get("model", "models/gemini-1.5-flash"),
                 api_key=config.get("api_key"),
@@ -126,6 +102,7 @@ class LLMFactory:
             )
         
         elif provider == LLMProvider.AZURE_OPENAI:
+            from llama_index.llms.azure_openai import AzureOpenAI
             return AzureOpenAI(
                 engine=config["engine"],
                 model=config.get("model", "gpt-4"),
@@ -137,6 +114,7 @@ class LLMFactory:
             )
         
         elif provider == LLMProvider.ANTHROPIC:
+            from llama_index.llms.anthropic import Anthropic
             return Anthropic(
                 model=config.get("model", "claude-3-5-sonnet-20241022"),
                 api_key=config.get("api_key"),
@@ -155,6 +133,7 @@ class LLMFactory:
         
         if provider in [LLMProvider.OPENAI, LLMProvider.AZURE_OPENAI]:
             if provider == LLMProvider.AZURE_OPENAI:
+                from llama_index.embeddings.azure_openai import AzureOpenAIEmbedding
                 return AzureOpenAIEmbedding(
                     model=config.get("embedding_model", "text-embedding-3-small"),
                     azure_endpoint=config["azure_endpoint"],
@@ -162,12 +141,24 @@ class LLMFactory:
                     api_version=config.get("api_version", "2024-02-01")
                 )
             else:
+                from llama_index.embeddings.openai import OpenAIEmbedding
                 return OpenAIEmbedding(
                     model_name=config.get("embedding_model", "text-embedding-3-small"),
                     api_key=config.get("api_key")
                 )
         
+        elif provider == LLMProvider.GEMINI:
+            from llama_index.embeddings.gemini import GeminiEmbedding
+            embedding_model = config.get("embedding_model", "models/text-embedding-004")
+            api_key = config.get("api_key")
+            logger.info(f"Configuring Gemini Embeddings - Model: {embedding_model}")
+            return GeminiEmbedding(
+                model_name=embedding_model,
+                api_key=api_key
+            )
+        
         elif provider == LLMProvider.OLLAMA:
+            from llama_index.embeddings.ollama import OllamaEmbedding
             embedding_model = config.get("embedding_model", "mxbai-embed-large")
             base_url = config.get("base_url", "http://localhost:11434")
             logger.info(f"Configuring Ollama Embeddings - Model: {embedding_model}, Base URL: {base_url}")
@@ -178,6 +169,7 @@ class LLMFactory:
         
         else:
             # Default to OpenAI for other providers
+            from llama_index.embeddings.openai import OpenAIEmbedding
             logger.warning(f"No embedding model implementation for {provider}, using OpenAI default")
             return OpenAIEmbedding(model_name="text-embedding-3-small")
 
@@ -204,6 +196,7 @@ class DatabaseFactory:
             return None
         
         elif db_type == VectorDBType.QDRANT:
+            from qdrant_client import QdrantClient, AsyncQdrantClient
             client = QdrantClient(
                 host=config.get("host", "localhost"),
                 port=config.get("port", 6333),
@@ -228,6 +221,7 @@ class DatabaseFactory:
             )
         
         elif db_type == VectorDBType.NEO4J:
+            from llama_index.vector_stores.neo4jvector import Neo4jVectorStore
             url = config.get("url", "bolt://localhost:7687")
             index_name = config.get("index_name", "hybrid_search_vector")
             logger.info(f"Creating Neo4j vector store - URL: {url}, Index: {index_name}, Embed dim: {embed_dim}")
@@ -242,7 +236,7 @@ class DatabaseFactory:
             )
         
         elif db_type == VectorDBType.ELASTICSEARCH:
-            from llama_index.vector_stores.elasticsearch import AsyncDenseVectorStrategy
+            from llama_index.vector_stores.elasticsearch import ElasticsearchStore, AsyncDenseVectorStrategy
             
             index_name = config.get("index_name", "hybrid_search_vector")
             es_url = config.get("url", "http://localhost:9200")
@@ -257,7 +251,7 @@ class DatabaseFactory:
             )
         
         elif db_type == VectorDBType.OPENSEARCH:
-            from llama_index.vector_stores.opensearch import OpensearchVectorClient
+            from llama_index.vector_stores.opensearch import OpensearchVectorStore, OpensearchVectorClient
             
             # Create OpenSearch vector client with hybrid search pipeline
             logger.info(f"Creating OpenSearch vector store with embedding dimension: {embed_dim}")
@@ -464,6 +458,7 @@ class DatabaseFactory:
             return None
         
         elif db_type == GraphDBType.NEO4J:
+            from llama_index.graph_stores.neo4j import Neo4jPropertyGraphStore
             return Neo4jPropertyGraphStore(
                 username=config.get("username", "neo4j"),
                 password=config["password"],
@@ -473,6 +468,8 @@ class DatabaseFactory:
             )
         
         elif db_type == GraphDBType.KUZU:
+            from llama_index.graph_stores.kuzu import KuzuPropertyGraphStore
+            import kuzu
             
             db_path = config.get("db_path", "./kuzu_db")
             
@@ -585,6 +582,7 @@ class DatabaseFactory:
             return graph_store
         
         elif db_type == GraphDBType.FALKORDB:
+            from llama_index.graph_stores.falkordb import FalkorDBPropertyGraphStore
             url = config.get("url", "falkor://localhost:6379")
             logger.info(f"Creating FalkorDB graph store - URL: {url}")
             
@@ -595,6 +593,7 @@ class DatabaseFactory:
             )
         
         elif db_type == GraphDBType.ARCADEDB:
+            from llama_index.graph_stores.arcadedb import ArcadeDBPropertyGraphStore
             host = config.get("host", "localhost")
             port = config.get("port", 2480)
             username = config.get("username", "root")
@@ -624,6 +623,7 @@ class DatabaseFactory:
             )
         
         elif db_type == GraphDBType.MEMGRAPH:
+            from llama_index.graph_stores.memgraph import MemgraphPropertyGraphStore
             username = config.get("username", "")
             password = config.get("password", "")
             url = config.get("url", "bolt://localhost:7688")  # Default MemGraph port
@@ -641,6 +641,7 @@ class DatabaseFactory:
             )
         
         elif db_type == GraphDBType.NEBULA:
+            from llama_index.graph_stores.nebula.nebula_property_graph import NebulaPropertyGraphStore
             # Handle both 'space' and 'space_name' for backward compatibility
             space = config.get("space") or config.get("space_name", "flexible_graphrag")
             overwrite = config.get("overwrite", True)
@@ -674,6 +675,7 @@ class DatabaseFactory:
             )
         
         elif db_type == GraphDBType.NEPTUNE:
+            from llama_index.graph_stores.neptune.database_property_graph import NeptuneDatabasePropertyGraphStore
             import boto3
             from botocore.config import Config
             from botocore import UNSIGNED
@@ -741,6 +743,8 @@ class DatabaseFactory:
                 use_https=use_https
             )
         elif db_type == GraphDBType.NEPTUNE_ANALYTICS:
+            from llama_index.graph_stores.neptune.analytics_property_graph import NeptuneAnalyticsPropertyGraphStore
+            from neptune_analytics_wrapper import NeptuneAnalyticsNoVectorWrapper
             import boto3
             from botocore.config import Config
             
@@ -852,7 +856,7 @@ class DatabaseFactory:
             return None
         
         elif db_type == SearchDBType.ELASTICSEARCH:
-            from llama_index.vector_stores.elasticsearch import AsyncBM25Strategy
+            from llama_index.vector_stores.elasticsearch import ElasticsearchStore, AsyncBM25Strategy
             
             index_name = config.get("index_name", "hybrid_search_fulltext")
             es_url = config.get("url", "http://localhost:9200")

@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#000000" />
+    <meta
+      name="description"
+      content="AI Tutor - Interactive Learning with Knowledge Graphs"
+    />
+    <title>AI Tutor</title>
+
+    <script>
+      const SUPPRESS_MESSAGE = 'ResizeObserver loop';
+
+      // Fix 1: Stop the React Error Overlay (Sync Errors)
+      window.onerror = (message, source, lineno, colno, error) => {
+        if (typeof message === 'string' && message.includes(SUPPRESS_MESSAGE)) {
+          return true; // Suppress
+        }
+        return false;
+      };
+
+      // Fix 2: Stop the React Error Overlay (Async/Promise Errors)
+      window.addEventListener('unhandledrejection', (event) => {
+        if (
+          event.reason &&
+          event.reason.message &&
+          event.reason.message.includes(SUPPRESS_MESSAGE)
+        ) {
+          event.preventDefault();
+          event.stopPropagation();
+          event.stopImmediatePropagation();
+        }
+      });
+
+      // Fix 3: Suppress all error events
+      window.addEventListener('error', (event) => {
+        if (event.message && event.message.includes(SUPPRESS_MESSAGE)) {
+          event.preventDefault();
+          event.stopPropagation();
+          event.stopImmediatePropagation();
+        }
+      }, true); // Use capture phase
+
+      // Fix 4: Clean the console
+      const _error = console.error;
+      console.error = (...args) => {
+        if (args[0] && typeof args[0] === 'string' && args[0].includes(SUPPRESS_MESSAGE)) {
+          return; // Suppress
+        }
+        _error.apply(console, args);
+      };
+
+      const _warn = console.warn;
+      console.warn = (...args) => {
+        if (args[0] && typeof args[0] === 'string' && args[0].includes(SUPPRESS_MESSAGE)) {
+          return; // Suppress
+        }
+        _warn.apply(console, args);
+      };
+
+      // Fix 5: Prevent React DevTools from showing these errors
+      if (window.__REACT_DEVTOOLS_GLOBAL_HOOK__) {
+        const originalOnErrorOrWarning = window.__REACT_DEVTOOLS_GLOBAL_HOOK__.onErrorOrWarning;
+        if (originalOnErrorOrWarning) {
+          window.__REACT_DEVTOOLS_GLOBAL_HOOK__.onErrorOrWarning = function(...args) {
+            if (args[0] && typeof args[0] === 'string' && args[0].includes(SUPPRESS_MESSAGE)) {
+              return; // Suppress
+            }
+            return originalOnErrorOrWarning.apply(this, args);
+          };
+        }
+      }
+    </script>
+  </head>
+  <body>
+    <noscript>You need to enable JavaScript to run this app.</noscript>
+    <div id="root"></div>
+  </body>
+</html>

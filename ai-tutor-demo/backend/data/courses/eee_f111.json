@@ -1,0 +1,220 @@
+{
+  "course": "EEE F111: Electrical Sciences",
+  "nodes": [
+    {
+      "id": "t1",
+      "label": "Basic Elements (R, L, C)",
+      "group": "Circuits",
+      "description": "Voltage/current sources, Resistors, Inductors, Capacitors",
+      "prerequisites": []
+    },
+    {
+      "id": "t2",
+      "label": "KCL, KVL & Divider Rules",
+      "group": "Circuits",
+      "description": "Kirchhoff's laws and voltage/current dividers",
+      "prerequisites": [
+        "t1"
+      ]
+    },
+    {
+      "id": "t3",
+      "label": "Mesh & Nodal Analysis",
+      "group": "Circuits",
+      "description": "Systematic circuit analysis methods",
+      "prerequisites": [
+        "t2"
+      ]
+    },
+    {
+      "id": "t4",
+      "label": "Thevenin's & Norton's Theorems",
+      "group": "Circuits",
+      "description": "Circuit simplification theorems",
+      "prerequisites": [
+        "t3"
+      ]
+    },
+    {
+      "id": "t5",
+      "label": "Superposition & Linearity",
+      "group": "Circuits",
+      "description": "Linear circuit analysis principles",
+      "prerequisites": [
+        "t2"
+      ]
+    },
+    {
+      "id": "t6",
+      "label": "First & Second Order Circuits",
+      "group": "Circuits",
+      "description": "Time-domain circuit analysis with L and C",
+      "prerequisites": [
+        "t1"
+      ]
+    },
+    {
+      "id": "t7",
+      "label": "AC Voltage & Complex Numbers",
+      "group": "Circuits",
+      "description": "Phasor analysis and complex impedance",
+      "prerequisites": [
+        "t2"
+      ]
+    },
+    {
+      "id": "t8",
+      "label": "Power & Power Factors",
+      "group": "Circuits",
+      "description": "AC power calculations and poly-phase circuits",
+      "prerequisites": [
+        "t7"
+      ]
+    },
+    {
+      "id": "t9",
+      "label": "Magnetic Circuits",
+      "group": "Circuits",
+      "description": "Fundamentals of electromagnetics and magnetic circuits",
+      "prerequisites": []
+    },
+    {
+      "id": "t10",
+      "label": "Transformers",
+      "group": "Circuits",
+      "description": "Laws of electromagnetic induction and transformers",
+      "prerequisites": [
+        "t9"
+      ]
+    },
+    {
+      "id": "t11",
+      "label": "DC Motors & Generators",
+      "group": "Machines",
+      "description": "Principles of DC electrical machines",
+      "prerequisites": [
+        "t10"
+      ]
+    },
+    {
+      "id": "t12",
+      "label": "AC Motors & Generators",
+      "group": "Machines",
+      "description": "Principles of AC electrical machines",
+      "prerequisites": [
+        "t11",
+        "t8"
+      ]
+    },
+    {
+      "id": "t13",
+      "label": "Digital Logic & Boolean Algebra",
+      "group": "Digital",
+      "description": "Binary numbers, logic gates, Boolean algebra",
+      "prerequisites": []
+    },
+    {
+      "id": "t14",
+      "label": "Semiconductors & Diodes",
+      "group": "Electronics",
+      "description": "Materials, semiconductors, diodes, and transistors",
+      "prerequisites": []
+    },
+    {
+      "id": "t15",
+      "label": "BJT Transistors",
+      "group": "Electronics",
+      "description": "Basic operation of pnp and npn transistors",
+      "prerequisites": [
+        "t14"
+      ]
+    }
+  ],
+  "edges": [
+    {
+      "from": "t1",
+      "to": "t2",
+      "type": "prerequisite"
+    },
+    {
+      "from": "t2",
+      "to": "t3",
+      "type": "prerequisite"
+    },
+    {
+      "from": "t3",
+      "to": "t4",
+      "type": "prerequisite"
+    },
+    {
+      "from": "t2",
+      "to": "t5",
+      "type": "prerequisite"
+    },
+    {
+      "from": "t1",
+      "to": "t6",
+      "type": "prerequisite"
+    },
+    {
+      "from": "t2",
+      "to": "t7",
+      "type": "prerequisite"
+    },
+    {
+      "from": "t7",
+      "to": "t8",
+      "type": "prerequisite"
+    },
+    {
+      "from": "t9",
+      "to": "t10",
+      "type": "prerequisite"
+    },
+    {
+      "from": "t10",
+      "to": "t11",
+      "type": "prerequisite"
+    },
+    {
+      "from": "t11",
+      "to": "t12",
+      "type": "prerequisite"
+    },
+    {
+      "from": "t8",
+      "to": "t12",
+      "type": "prerequisite"
+    },
+    {
+      "from": "t14",
+      "to": "t15",
+      "type": "prerequisite"
+    }
+  ],
+  "clusters": {
+    "Circuits": [
+      "t1",
+      "t2",
+      "t3",
+      "t4",
+      "t5",
+      "t6",
+      "t7",
+      "t8",
+      "t9",
+      "t10"
+    ],
+    "Machines": [
+      "t11",
+      "t12"
+    ],
+    "Digital": [
+      "t13"
+    ],
+    "Electronics": [
+      "t14",
+      "t15"
+    ]
+  }
+}

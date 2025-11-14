@@ -532,6 +532,23 @@ class HybridSearchSystem:
             logger.info(f"PropertyGraphIndex creation completed in {graph_creation_duration:.2f}s")
             logger.info(f"Knowledge graph extraction finished - entities and relationships stored in {graph_store_type}")
             
+            # Add course-specific labels if configured (for multi-course organization)
+            logger.info(f"Checking course label config: course_label='{self.config.course_label}', course_graph_type='{self.config.course_graph_type}'")
+            if self.config.course_label and self.config.course_graph_type:
+                try:
+                    from neo4j_course_labels import add_course_labels_to_nodes
+                    logger.info(f"Adding course labels: {self.config.course_label}:{self.config.course_graph_type}")
+                    label_result = add_course_labels_to_nodes(
+                        self.graph_store,
+                        self.config.course_label,
+                        self.config.course_graph_type
+                    )
+                    logger.info(f"Course labeling completed: {label_result}")
+                except Exception as e:
+                    logger.warning(f"Failed to add course labels (non-critical): {e}")
+            else:
+                logger.warning(f"Course labels NOT applied - course_label or course_graph_type not set in config")
+            
             # Check for cancellation after graph index creation
             if _check_cancellation():
                 logger.info("Processing cancelled during graph index creation")
@@ -1498,6 +1515,23 @@ class HybridSearchSystem:
                 graph_creation_duration = time.time() - graph_creation_start_time
                 logger.info(f"PropertyGraphIndex creation completed in {graph_creation_duration:.2f}s")
                 logger.info(f"Knowledge graph extraction finished - entities and relationships stored in {graph_store_type}")
+                
+                # Add course-specific labels if configured (for multi-course organization)
+                logger.info(f"Checking course label config: course_label='{self.config.course_label}', course_graph_type='{self.config.course_graph_type}'")
+                if self.config.course_label and self.config.course_graph_type:
+                    try:
+                        from neo4j_course_labels import add_course_labels_to_nodes
+                        logger.info(f"Adding course labels: {self.config.course_label}:{self.config.course_graph_type}")
+                        label_result = add_course_labels_to_nodes(
+                            self.graph_store,
+                            self.config.course_label,
+                            self.config.course_graph_type
+                        )
+                        logger.info(f"Course labeling completed: {label_result}")
+                    except Exception as e:
+                        logger.warning(f"Failed to add course labels (non-critical): {e}")
+                else:
+                    logger.warning(f"Course labels NOT applied - course_label or course_graph_type not set in config")
             else:
                 # Add to existing graph index
                 self.graph_index.insert_nodes(nodes)

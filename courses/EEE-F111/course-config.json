@@ -1,0 +1,30 @@
+{
+  "course_code": "EEE-F111",
+  "course_name": "Electrical Engineering Fundamentals",
+  "structure": {
+    "handouts_path": "handouts",
+    "materials_path": "materials",
+    "output_path": "graphs"
+  },
+  "graph_settings": {
+    "overview": {
+      "max_nodes": 15,
+      "depth": 1,
+      "exclude_types": ["Chunk"],
+      "focus_on": ["main topics", "chapters", "key concepts"]
+    },
+    "chapter_detail": {
+      "max_nodes": 30,
+      "depth": 2,
+      "exclude_types": ["Chunk"],
+      "focus_on": ["subtopics", "concepts", "relationships"]
+    }
+  },
+  "neo4j": {
+    "database": "eee_f111",
+    "label_prefix": "EEE_F111"
+  },
+  "weaviate": {
+    "collection": "EeeF111"
+  }
+}

@@ -1,0 +1,40 @@
+# Minimal requirements for Gemini + Neo4j + Weaviate + BM25 setup
+
+# Core FastAPI and utilities
+fastapi
+uvicorn
+python-multipart
+python-dotenv
+pydantic
+pydantic-settings
+
+# Document processing
+docling
+
+# LlamaIndex core (required)
+llama-index
+llama-index-core
+
+# LLM provider - Gemini only
+llama-index-llms-gemini
+
+# Embeddings - Gemini
+llama-index-embeddings-gemini
+
+# Vector database - Weaviate only
+llama-index-vector-stores-weaviate
+weaviate-client
+
+# Graph database - Neo4j only
+llama-index-graph-stores-neo4j
+neo4j
+
+# Search - BM25 (built-in)
+llama-index-retrievers-bm25
+
+# Required for document processing
+numpy
+rapidfuzz
+
+# File system source (minimal readers)
+llama-index-readers-file
