@@ -1426,9 +1426,6 @@ class FlexibleGraphRAGBackend:
     
     async def qa_query(self, query: str) -> Dict[str, Any]:
         """Answer a question using the Q&A system"""
-        import nest_asyncio
-        nest_asyncio.apply()
-        
         start_time = datetime.now()
         logger.info(f"Q&A query started at {start_time.strftime('%H:%M:%S.%f')[:-3]} - Query: '{query}'")
         
@@ -1453,9 +1450,6 @@ class FlexibleGraphRAGBackend:
     
     async def query_documents(self, query: str, top_k: int = 10) -> Dict[str, Any]:
         """Query documents with AI-generated answers"""
-        import nest_asyncio
-        nest_asyncio.apply()
-        
         start_time = datetime.now()
         logger.info(f"Document query started at {start_time.strftime('%H:%M:%S.%f')[:-3]} - Query: '{query}'")
         

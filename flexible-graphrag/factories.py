@@ -332,6 +332,10 @@ class DatabaseFactory:
                 # For authenticated instances
                 from weaviate.classes.init import Auth, AdditionalConfig, Timeout
                 
+                auth_creds = Auth.api_key(config.get("api_key"))
+                additional_headers = config.get("additional_headers", {})
+                timeout_config = AdditionalConfig(timeout=Timeout(init=60, query=60, insert=180))
+
                 #Sync client
                 sync_client = weaviate.connect_to_custom(
                     http_host=http_host,
@@ -341,11 +345,9 @@ class DatabaseFactory:
                     grpc_port=50051,
                     grpc_secure=False,
                     skip_init_checks=True,
-                    additional_config=AdditionalConfig(
-                        timeout=Timeout(init=60, query=60, insert=180)
-                    ),
-                    auth_credentials=Auth.api_key(config.get("api_key")),
-                    headers=config.get("additional_headers", {})
+                    additional_config=timeout_config,
+                    auth_credentials=auth_creds,
+                    headers=additional_headers
                 )
                 
                 # Async client
@@ -357,15 +359,16 @@ class DatabaseFactory:
                     grpc_port=50051,
                     grpc_secure=False,
                     skip_init_checks=True,
-                    additional_config=AdditionalConfig(
-                        timeout=Timeout(init=60, query=60, insert=180)
-                    ),
-                    auth_credentials=Auth.api_key(config.get("api_key")),
-                    headers=config.get("additional_headers", {})
+                    additional_config=timeout_config,
+                    auth_credentials=auth_creds,
+                    headers=additional_headers
                 )
             else:
                 # For local unauthenticated instances
                 from weaviate.classes.init import AdditionalConfig, Timeout
+
+                additional_headers = config.get("additional_headers", {})
+                timeout_config = AdditionalConfig(timeout=Timeout(init=60, query=60, insert=180))
                 
                 # Sync client
                 sync_client = weaviate.connect_to_custom(
@@ -376,10 +379,8 @@ class DatabaseFactory:
                     grpc_port=50051,
                     grpc_secure=False,
                     skip_init_checks=True,
-                    additional_config=AdditionalConfig(
-                        timeout=Timeout(init=60, query=60, insert=180)
-                    ),
-                    headers=config.get("additional_headers", {})
+                    additional_config=timeout_config,
+                    headers=additional_headers
                 )
                 
                 # Async client  
@@ -391,11 +392,13 @@ class DatabaseFactory:
                     grpc_port=50051,
                     grpc_secure=False,
                     skip_init_checks=True,
-                    additional_config=AdditionalConfig(
-                        timeout=Timeout(init=60, query=60, insert=180)
-                    ),
-                    headers=config.get("additional_headers", {})
+                    additional_config=timeout_config,
+                    headers=additional_headers
                 )
+            
+            # Connect the sync client
+            sync_client.connect()
+            logger.info("Connected sync Weaviate client. Async client will be set manually.")
             
             # Create vector store with sync client
             vector_store = WeaviateVectorStore(
@@ -404,8 +407,9 @@ class DatabaseFactory:
                 text_key=config.get("text_key", "content")
             )
             
-            # Set async client for async operations
+            # Manually set the async client for async operations
             vector_store._aclient = async_client
+            logger.info("Async client set on vector store for query support.")
             
             return vector_store
         
