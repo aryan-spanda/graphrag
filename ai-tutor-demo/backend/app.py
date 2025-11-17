@@ -203,41 +203,36 @@ async def get_course_graph(course_id: str, source: str = "auto", graph_type: str
     # Try Neo4j first if source is neo4j or auto
     if source in ["neo4j", "auto"]:
         try:
-            import httpx
             # Convert course_id format if needed (EEE-F111 -> EEE_F111)
             neo4j_course_id = course_id.replace('-', '_').upper()
             
-            async with httpx.AsyncClient(timeout=10.0) as client:
-                response = await client.get(
-                    f"http://localhost:8000/api/courses/{neo4j_course_id}/neo4j-graph",
-                    params={"graph_type": graph_type}
-                )
-                if response.status_code == 200:
-                    data = response.json()
-                    # Transform to match expected format
-                    return {
-                        "course": data.get('course', course_id),
-                        "nodes": [
-                            {
-                                "id": node['id'],
-                                "label": node['label'],
-                                "group": node['group'],
-                                "description": node.get('title', ''),
-                                "prerequisites": []  # Will be derived from edges
-                            }
-                            for node in data.get('nodes', [])
-                        ],
-                        "edges": [
-                            {
-                                "from": edge['from'],
-                                "to": edge['to'],
-                                "type": edge.get('label', 'related')
-                            }
-                            for edge in data.get('edges', [])
-                        ],
-                        "source": "neo4j",
-                        "graph_type": graph_type
+            # Call the local Neo4j endpoint directly
+            data = await get_neo4j_graph(neo4j_course_id, graph_type)
+            
+            # Transform to match expected format
+            return {
+                "course": data.get('course', course_id),
+                "nodes": [
+                    {
+                        "id": node['id'],
+                        "label": node['label'],
+                        "group": node['group'],
+                        "description": node.get('title', ''),
+                        "prerequisites": []  # Will be derived from edges
                     }
+                    for node in data.get('nodes', [])
+                ],
+                "edges": [
+                    {
+                        "from": edge['from'],
+                        "to": edge['to'],
+                        "type": edge.get('label', 'related')
+                    }
+                    for edge in data.get('edges', [])
+                ],
+                "source": "neo4j",
+                "graph_type": graph_type
+            }
         except Exception as e:
             print(f"Could not fetch from Neo4j: {e}")
             if source == "neo4j":
@@ -252,6 +247,71 @@ async def get_course_graph(course_id: str, source: str = "auto", graph_type: str
     data = graph.model_dump(by_alias=True)
     data['source'] = 'local'
     return data
+
+
+@app.get("/api/courses/{course_id}/neo4j-graph")
+async def get_neo4j_graph(course_id: str, graph_type: str = "Overview"):
+    """
+    Get graph directly from Neo4j database
+    
+    Args:
+        course_id: Course label (e.g., "EEE_F111")
+        graph_type: "Overview" or "Materials" (default: "Overview")
+    """
+    from neo4j import GraphDatabase
+    
+    NEO4J_URI = "bolt://localhost:7687"
+    NEO4J_USER = "neo4j"
+    NEO4J_PASSWORD = "password"
+    
+    try:
+        driver = GraphDatabase.driver(NEO4J_URI, auth=(NEO4J_USER, NEO4J_PASSWORD))
+        
+        with driver.session() as session:
+            # Get nodes
+            result = session.run(f"""
+                MATCH (n:`{course_id}`:`{graph_type}`)
+                RETURN elementId(n) as id, 
+                       n.name as label,
+                       n.description as title,
+                       labels(n) as labels
+            """)
+            
+            nodes = []
+            for record in result:
+                nodes.append({
+                    "id": str(record["id"]),
+                    "label": record["label"] or f"Node {record['id']}",
+                    "title": record["title"] or "",
+                    "group": graph_type,
+                    "labels": [l for l in record["labels"] if l not in [course_id, graph_type]]
+                })
+            
+            # Get relationships
+            result = session.run(f"""
+                MATCH (a:`{course_id}`:`{graph_type}`)-[r]->(b:`{course_id}`:`{graph_type}`)
+                RETURN elementId(a) as from, elementId(b) as to, type(r) as label
+            """)
+            
+            edges = []
+            for record in result:
+                edges.append({
+                    "from": str(record["from"]),
+                    "to": str(record["to"]),
+                    "label": record["label"].lower().replace("_", " ")
+                })
+        
+        driver.close()
+        
+        return {
+            "course": course_id,
+            "graph_type": graph_type,
+            "nodes": nodes,
+            "edges": edges
+        }
+        
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Neo4j error: {str(e)}")
 
 
 @app.post("/api/courses/{course_id}")
@@ -273,6 +333,48 @@ async def delete_course(course_id: str):
     
     file_path.unlink()
     return {"status": "success", "message": f"Course {course_id} deleted"}
+
+
+@app.get("/api/courses/{course_id}/topic/{topic_name}/materials")
+async def get_topic_materials(course_id: str, topic_name: str):
+    """
+    Get detailed materials graph for a specific topic.
+    Proxies to flexible-graphrag backend.
+    
+    Args:
+        course_id: Course identifier (e.g., "EEE_F111")
+        topic_name: Topic name from Overview graph (e.g., "Power train components")
+    """
+    print(f"\n[AI-TUTOR] GET /api/courses/{course_id}/topic/{topic_name}/materials")
+    try:
+        import httpx
+        # Convert course_id format if needed
+        neo4j_course_id = course_id.replace('-', '_').upper()
+        print(f"[AI-TUTOR] Proxying to flexible-graphrag: http://localhost:8000/api/courses/{neo4j_course_id}/topic/{topic_name}/materials")
+        
+        async with httpx.AsyncClient(timeout=10.0) as client:
+            response = await client.get(
+                f"http://localhost:8000/api/courses/{neo4j_course_id}/topic/{topic_name}/materials"
+            )
+            print(f"[AI-TUTOR] Response status: {response.status_code}")
+            if response.status_code == 200:
+                data = response.json()
+                print(f"[AI-TUTOR] Success: {data.get('node_count', 0)} nodes, {data.get('edge_count', 0)} edges")
+                return data
+            elif response.status_code == 404:
+                print(f"[AI-TUTOR] Not found: No materials for topic '{topic_name}'")
+                raise HTTPException(status_code=404, detail=f"No materials found for topic '{topic_name}'")
+            else:
+                print(f"[AI-TUTOR] Error response: {response.text}")
+                raise HTTPException(status_code=response.status_code, detail=response.text)
+    except httpx.HTTPError as e:
+        print(f"[AI-TUTOR] HTTPError: {str(e)}")
+        raise HTTPException(status_code=503, detail=f"Backend unavailable: {str(e)}")
+    except Exception as e:
+        print(f"[AI-TUTOR] Exception: {type(e).__name__}: {str(e)}")
+        import traceback
+        print(f"[AI-TUTOR] Traceback: {traceback.format_exc()}")
+        raise HTTPException(status_code=500, detail=f"Error fetching materials: {str(e)}")
 
 
 @app.get("/api/courses/{course_id}/topics/{topic_id}")
@@ -430,6 +532,62 @@ async def generate_course_graph(
     finally:
         if temp_path.exists():
             temp_path.unlink()
+
+
+class ChatRequest(BaseModel):
+    course_id: str
+    message: str
+    conversation_history: Optional[List[Dict[str, str]]] = []
+
+@app.post("/api/chat")
+async def chat_with_course(request: ChatRequest):
+    """
+    Chat with course using Neo4j knowledge graph (Overview + Materials)
+    Queries the complete graph and uses LLM to generate answers
+    """
+    try:
+        import httpx
+        
+        print(f"[CHAT] Received question for {request.course_id}: {request.message}")
+        
+        # Forward to flexible-graphrag backend for query processing
+        async with httpx.AsyncClient(timeout=60.0) as client:
+            response = await client.post(
+                "http://localhost:8000/api/query",
+                json={
+                    "query": request.message,
+                    "query_type": "qa",
+                    "top_k": 5
+                }
+            )
+            
+            if response.status_code == 200:
+                data = response.json()
+                answer = data.get("answer", "I couldn't find an answer in the course materials.")
+                
+                print(f"[CHAT] Answer generated: {answer[:100]}...")
+                
+                return {
+                    "success": True,
+                    "answer": answer,
+                    "course_id": request.course_id
+                }
+            else:
+                print(f"[CHAT] Error from flexible-graphrag: {response.status_code}")
+                raise HTTPException(
+                    status_code=500,
+                    detail="Failed to get response from knowledge graph"
+                )
+                
+    except httpx.TimeoutException:
+        print("[CHAT] Timeout waiting for response")
+        raise HTTPException(
+            status_code=504,
+            detail="Request timeout - the question might be too complex"
+        )
+    except Exception as e:
+        print(f"[CHAT] Error: {e}")
+        raise HTTPException(status_code=500, detail=str(e))
 
 
 if __name__ == "__main__":

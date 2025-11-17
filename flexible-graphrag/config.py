@@ -128,6 +128,7 @@ an aristocratic family that rules the planet Caladan, the rainy planet, since 10
     # Multi-course support - course-specific labels for Neo4j
     course_label: Optional[str] = Field(None, description="Course label prefix for multi-tenancy (e.g., 'EEE_F111')")
     course_graph_type: Optional[str] = Field(None, description="Graph type within course ('Overview' or 'Materials')")
+    parent_topic: Optional[str] = Field(None, description="Parent topic for Materials nodes (links to Overview topic)")
     
     
     # Database connection parameters

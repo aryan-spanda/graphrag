@@ -2,10 +2,11 @@
   "entities": [
     {
       "label": "TOPIC",
-      "description": "Main course topics or modules from the handout that represent major learning areas",
+      "description": "ONLY extract the 8-12 MAIN high-level course topics/modules from the table of contents or module list. DO NOT extract subtopics, sections, subsections, examples, or detailed content. Each TOPIC should be a major learning module that could span multiple lectures. Examples: 'Introduction to Hybrid and Electric vehicles', 'Power train components', 'Energy storage systems'. DO NOT extract things like 'Learning objectives', 'References', 'Prerequisites', section numbers, or granular concepts.",
       "properties": [
-        {"name": "name", "type": "STRING", "description": "The topic name"},
-        {"name": "description", "type": "STRING", "description": "Brief description of what this topic covers"}
+        {"name": "name", "type": "STRING", "description": "The main topic/module name (without section numbers or prefixes)"},
+        {"name": "description", "type": "STRING", "description": "One sentence describing this major topic area"},
+        {"name": "is_main_topic", "type": "BOOLEAN", "description": "Always set to true - this indicates it's a main course topic"}
       ]
     }
   ],

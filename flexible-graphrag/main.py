@@ -20,6 +20,15 @@ from backend import get_backend
 # Load environment variables
 load_dotenv()
 
+# CRITICAL FIX: Disable LlamaIndex instrumentation to prevent async context errors
+os.environ["LLAMA_INDEX_DISABLE_INSTRUMENTATION"] = "1"
+
+# Disable LlamaIndex Dispatcher to prevent async event loop conflicts
+from llama_index.core.instrumentation import get_dispatcher
+dispatcher = get_dispatcher()
+dispatcher.span_handlers = []  # Clear all span handlers
+dispatcher.event_handlers = []  # Clear all event handlers
+
 # Fix for async event loop issues with containers and LlamaIndex
 if sys.platform == 'win32':
     asyncio.set_event_loop_policy(asyncio.WindowsSelectorEventLoopPolicy())
@@ -171,6 +180,9 @@ class GoogleDriveConfig(BaseModel):
 class IngestRequest(BaseModel):
     paths: Optional[List[str]] = None  # overrides config
     data_source: Optional[str] = None  # filesystem, cmis, alfresco, web, wikipedia, youtube, s3, gcs, azure_blob, onedrive, sharepoint, box, google_drive
+    course_label: Optional[str] = None  # e.g., "EEE_F111" for course-specific graphs
+    course_graph_type: Optional[str] = None  # "Overview" or "Materials"
+    parent_topic: Optional[str] = None  # For Materials: links to Overview topic
     cmis_config: Optional[CmisConfig] = None
     alfresco_config: Optional[AlfrescoConfig] = None
     web_config: Optional[WebConfig] = None
@@ -221,6 +233,17 @@ async def ingest(request: IngestRequest):
         
         data_source = request.data_source or str(settings.data_source)
         paths = request.paths
+        
+        # Set course labels if provided
+        if request.course_label:
+            backend_instance.system.config.course_label = request.course_label
+            logger.info(f"Set course_label to: {request.course_label}")
+        if request.course_graph_type:
+            backend_instance.system.config.course_graph_type = request.course_graph_type
+            logger.info(f"Set course_graph_type to: {request.course_graph_type}")
+        if request.parent_topic:
+            backend_instance.system.config.parent_topic = request.parent_topic
+            logger.info(f"Set parent_topic to: {request.parent_topic}")
         
         # Prepare additional kwargs for data source configs
         kwargs = {}
@@ -912,6 +935,165 @@ async def get_neo4j_course_graph(course_id: str, graph_type: str = "Overview", l
     except Exception as e:
         logger.error(f"Error fetching Neo4j graph for course {course_id}: {e}")
         raise HTTPException(status_code=500, detail=f"Error fetching graph data: {str(e)}")
+
+@app.get("/api/courses/{course_id}/topic/{topic_name}/materials")
+async def get_topic_materials(course_id: str, topic_name: str, limit: int = 50):
+    """
+    Get detailed materials graph for a specific topic.
+    Shows subtopics, concepts, formulas, and examples from the Materials graph.
+    
+    Args:
+        course_id: Course identifier (e.g., "EEE_F111")
+        topic_name: Topic name from Overview graph (e.g., "Power train components")
+        limit: Maximum number of nodes to return (default: 50)
+    
+    Returns:
+        Graph data with detailed materials nodes and edges in vis-network format
+    """
+    logger.info(f"GET /api/courses/{course_id}/topic/{topic_name}/materials - Starting request")
+    try:
+        # Initialize system if needed
+        if not hasattr(backend_instance, '_system') or backend_instance._system is None:
+            logger.info("Initializing system for Neo4j query...")
+            backend_instance.system
+        
+        if not hasattr(backend_instance.system, 'graph_store') or backend_instance.system.graph_store is None:
+            logger.error("Graph database not configured")
+            raise HTTPException(status_code=503, detail="Graph database not configured")
+        
+        graph_store = backend_instance.system.graph_store
+        
+        # Verify it's Neo4j
+        graph_store_type = type(graph_store).__name__
+        logger.info(f"Graph store type: {graph_store_type}")
+        if "Neo4j" not in graph_store_type:
+            logger.error(f"Wrong graph store type: {graph_store_type}")
+            raise HTTPException(status_code=400, detail=f"This endpoint requires Neo4j (detected: {graph_store_type})")
+        
+        # Query materials nodes linked to this topic
+        # First, check if materials exist with parent_topic property
+        nodes_query = f"""
+        MATCH (n:`{course_id}`:Materials)
+        WHERE n.parent_topic = $topic_name
+        RETURN 
+            id(n) as id, 
+            labels(n) as labels, 
+            properties(n) as props
+        LIMIT {limit}
+        """
+        
+        logger.info(f"Executing nodes query: {nodes_query}")
+        logger.info(f"Query parameters: topic_name={topic_name}")
+        nodes_result = graph_store.structured_query(nodes_query, param_map={"topic_name": topic_name})
+        logger.info(f"Nodes query returned {len(nodes_result) if nodes_result else 0} results")
+        
+        # If no nodes found with parent_topic, try alternative approach
+        if not nodes_result:
+            logger.warning(f"No nodes found with parent_topic={topic_name}, trying alternative query")
+            # Try finding nodes in Materials graph with topic as sublabel
+            topic_label = topic_name.replace(" ", "")  # Remove spaces for label
+            alt_query = f"""
+            MATCH (n:`{course_id}`:Materials:`{topic_label}`)
+            RETURN 
+                id(n) as id, 
+                labels(n) as labels, 
+                properties(n) as props
+            LIMIT {limit}
+            """
+            logger.info(f"Executing alternative query: {alt_query}")
+            nodes_result = graph_store.structured_query(alt_query)
+            logger.info(f"Alternative query returned {len(nodes_result) if nodes_result else 0} results")
+        
+        # If still no results, return empty graph with message
+        if not nodes_result:
+            logger.warning(f"No materials found for topic '{topic_name}' in course {course_id}")
+            return {
+                'course': course_id,
+                'topic': topic_name,
+                'nodes': [],
+                'edges': [],
+                'node_count': 0,
+                'edge_count': 0,
+                'message': f'No materials found for topic "{topic_name}". Materials need to be processed first.'
+            }
+        
+        # Get relationships between materials nodes
+        node_ids = [node['id'] for node in nodes_result]
+        logger.info(f"Fetching relationships for {len(node_ids)} nodes")
+        rels_query = f"""
+        MATCH (a:`{course_id}`:Materials)-[r]->(b:`{course_id}`:Materials)
+        WHERE id(a) IN $node_ids AND id(b) IN $node_ids
+        RETURN 
+            id(a) as from_id,
+            id(b) as to_id,
+            type(r) as rel_type,
+            properties(r) as props
+        LIMIT {limit * 2}
+        """
+        
+        rels_result = graph_store.structured_query(rels_query, param_map={"node_ids": node_ids})
+        logger.info(f"Relationships query returned {len(rels_result) if rels_result else 0} results")
+        
+        # Transform to vis-network format
+        nodes = []
+        for node in nodes_result:
+            # Extract entity type from labels
+            entity_labels = [l for l in node['labels'] if l not in [course_id, 'Materials', topic_name.replace(" ", "")]]
+            entity_type = entity_labels[0] if entity_labels else 'ENTITY'
+            
+            # Get display name from properties
+            props = node['props']
+            label = props.get('name', props.get('label', props.get('id', f"Node {node['id']}")))
+            
+            # Color by entity type
+            colors = {
+                'CONCEPT': '#3498db',      # Blue
+                'FORMULA': '#e74c3c',      # Red
+                'EXAMPLE': '#2ecc71',      # Green
+                'APPLICATION': '#f39c12',  # Orange
+                'SUBTOPIC': '#9b59b6',     # Purple
+                'TOPIC': '#1abc9c'         # Turquoise
+            }
+            
+            nodes.append({
+                'id': node['id'],
+                'label': label,
+                'group': entity_type,
+                'title': f"{entity_type}: {label}",
+                'color': colors.get(entity_type, '#95a5a6'),
+                'properties': props
+            })
+        
+        edges = []
+        for rel in rels_result:
+            edges.append({
+                'from': rel['from_id'],
+                'to': rel['to_id'],
+                'label': rel['rel_type'],
+                'title': rel['rel_type'],
+                'arrows': 'to',
+                'properties': rel.get('props', {})
+            })
+        
+        logger.info(f"Successfully retrieved {len(nodes)} nodes and {len(edges)} edges for topic '{topic_name}'")
+        return {
+            'course': course_id,
+            'topic': topic_name,
+            'nodes': nodes,
+            'edges': edges,
+            'node_count': len(nodes),
+            'edge_count': len(edges)
+        }
+        
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.error(f"ERROR fetching materials for topic '{topic_name}' in course {course_id}:")
+        logger.error(f"Exception type: {type(e).__name__}")
+        logger.error(f"Exception message: {str(e)}")
+        import traceback
+        logger.error(f"Traceback: {traceback.format_exc()}")
+        raise HTTPException(status_code=500, detail=f"Error fetching materials data: {str(e)}")
 
 @app.get("/api/python-info")
 async def python_info():

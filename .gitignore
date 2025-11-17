@@ -48,6 +48,10 @@ htmlcov/
 .pytest_cache/
 pytestdebug.log
 nosetests.xml
+
+# Log files
+*.log
+flexible-graphrag/flexible-graphrag-api-*.log
 coverage.xml
 *.cover
 *.py,cover

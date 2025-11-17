@@ -1,0 +1,142 @@
+{
+  "entities": [
+    {
+      "label": "CONCEPT",
+      "description": "A specific concept, principle, or theory covered in the material",
+      "properties": [
+        {
+          "name": "name",
+          "type": "STRING",
+          "description": "The name of the concept"
+        },
+        {
+          "name": "description",
+          "type": "STRING",
+          "description": "Detailed explanation of the concept"
+        },
+        {
+          "name": "parent_topic",
+          "type": "STRING",
+          "description": "The main overview topic this concept belongs to"
+        },
+        {
+          "name": "difficulty_level",
+          "type": "STRING",
+          "description": "Beginner, Intermediate, or Advanced"
+        }
+      ]
+    },
+    {
+      "label": "FORMULA",
+      "description": "Mathematical formula or equation",
+      "properties": [
+        {
+          "name": "name",
+          "type": "STRING",
+          "description": "Name or description of the formula"
+        },
+        {
+          "name": "equation",
+          "type": "STRING",
+          "description": "The actual formula or equation"
+        },
+        {
+          "name": "variables",
+          "type": "STRING",
+          "description": "Variables and their meanings"
+        }
+      ]
+    },
+    {
+      "label": "EXAMPLE",
+      "description": "Practical example, case study, or problem",
+      "properties": [
+        {
+          "name": "name",
+          "type": "STRING",
+          "description": "Title of the example"
+        },
+        {
+          "name": "description",
+          "type": "STRING",
+          "description": "Description of the example or problem"
+        },
+        {
+          "name": "solution_approach",
+          "type": "STRING",
+          "description": "How to approach solving this problem"
+        }
+      ]
+    },
+    {
+      "label": "APPLICATION",
+      "description": "Real-world application or use case",
+      "properties": [
+        {
+          "name": "name",
+          "type": "STRING",
+          "description": "Name of the application"
+        },
+        {
+          "name": "description",
+          "type": "STRING",
+          "description": "How the concept is applied"
+        },
+        {
+          "name": "industry",
+          "type": "STRING",
+          "description": "Industry or domain where this is used"
+        }
+      ]
+    }
+  ],
+  "relations": [
+    {
+      "label": "DEPENDS_ON",
+      "description": "Indicates that understanding one concept requires understanding another first",
+      "source": "CONCEPT",
+      "target": "CONCEPT",
+      "properties": [
+        {
+          "name": "dependency_type",
+          "type": "STRING",
+          "description": "Type of dependency: prerequisite, builds_on, or enhances"
+        }
+      ]
+    },
+    {
+      "label": "USES_FORMULA",
+      "description": "Concept uses or relies on a specific formula",
+      "source": "CONCEPT",
+      "target": "FORMULA",
+      "properties": []
+    },
+    {
+      "label": "DEMONSTRATED_BY",
+      "description": "Concept is demonstrated or illustrated by an example",
+      "source": "CONCEPT",
+      "target": "EXAMPLE",
+      "properties": []
+    },
+    {
+      "label": "APPLIED_IN",
+      "description": "Concept is applied in a real-world scenario",
+      "source": "CONCEPT",
+      "target": "APPLICATION",
+      "properties": []
+    },
+    {
+      "label": "RELATES_TO",
+      "description": "General relationship between concepts",
+      "source": "CONCEPT",
+      "target": "CONCEPT",
+      "properties": [
+        {
+          "name": "relationship_type",
+          "type": "STRING",
+          "description": "Type of relationship: similar, contrasts, complements"
+        }
+      ]
+    }
+  ]
+}

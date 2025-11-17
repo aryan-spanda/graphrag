@@ -267,19 +267,12 @@ class DocumentProcessor:
                         logger.info("Document processing cancelled after Docling conversion")
                         raise RuntimeError("Processing cancelled by user")
                     
-                    # Extract both markdown and plain text
+                    # Extract markdown content (more complete than plain text)
                     markdown_content = result.document.export_to_markdown()
-                    plain_text = result.document.export_to_text()
                     
-                    # Smart format selection: use markdown if tables detected, otherwise plain text
-                    has_tables = "|" in markdown_content and "---" in markdown_content  # Simple table detection
-                    
-                    if has_tables:
-                        content_to_use = markdown_content
-                        format_used = "markdown (tables detected)"
-                    else:
-                        content_to_use = plain_text
-                        format_used = "plain text (better for entities)"
+                    # Always use markdown for complete content extraction
+                    content_to_use = markdown_content
+                    format_used = "markdown"
                     
                     logger.info(f"Using {format_used} for {file_path}")
                     

@@ -321,18 +321,42 @@ class DatabaseFactory:
             index_name = config.get("index_name", "HybridSearch")  # Must start with capital letter
             logger.info(f"Creating Weaviate vector store - URL: {url}, Index: {index_name}, Embed dim: {embed_dim}")
             
-            # Create Weaviate client using v4 API
+            # Parse URL components
+            http_host = url.replace("http://", "").replace("https://", "")
+            if ":" in http_host:
+                http_host = http_host.split(":")[0]
+            http_port = 8081
+            
+            # Create both sync and async Weaviate clients
             if config.get("api_key"):
-                # For authenticated instances, use connect_to_custom (REST-only)
+                # For authenticated instances
                 from weaviate.classes.init import Auth, AdditionalConfig, Timeout
-                client = weaviate.connect_to_custom(
-                    http_host=url.replace("http://", "").replace("https://", "").replace(":8081", ""),
-                    http_port=8081,
+                
+                #Sync client
+                sync_client = weaviate.connect_to_custom(
+                    http_host=http_host,
+                    http_port=http_port,
                     http_secure=False,
-                    grpc_host="localhost",  # Required parameter but won't be used
-                    grpc_port=50051,       # Required parameter but won't be used  
+                    grpc_host="localhost",
+                    grpc_port=50051,
                     grpc_secure=False,
-                    skip_init_checks=True,  # Skip all health checks - REST-only mode
+                    skip_init_checks=True,
+                    additional_config=AdditionalConfig(
+                        timeout=Timeout(init=60, query=60, insert=180)
+                    ),
+                    auth_credentials=Auth.api_key(config.get("api_key")),
+                    headers=config.get("additional_headers", {})
+                )
+                
+                # Async client
+                async_client = weaviate.use_async_with_custom(
+                    http_host=http_host,
+                    http_port=http_port,
+                    http_secure=False,
+                    grpc_host="localhost",
+                    grpc_port=50051,
+                    grpc_secure=False,
+                    skip_init_checks=True,
                     additional_config=AdditionalConfig(
                         timeout=Timeout(init=60, query=60, insert=180)
                     ),
@@ -340,27 +364,50 @@ class DatabaseFactory:
                     headers=config.get("additional_headers", {})
                 )
             else:
-                # For local unauthenticated instances (REST-only)
+                # For local unauthenticated instances
                 from weaviate.classes.init import AdditionalConfig, Timeout
-                client = weaviate.connect_to_custom(
-                    http_host=url.replace("http://", "").replace("https://", "").replace(":8081", ""),
-                    http_port=8081,
+                
+                # Sync client
+                sync_client = weaviate.connect_to_custom(
+                    http_host=http_host,
+                    http_port=http_port,
                     http_secure=False,
-                    grpc_host="localhost",  # Required parameter but won't be used
-                    grpc_port=50051,       # Required parameter but won't be used
+                    grpc_host="localhost",
+                    grpc_port=50051,
                     grpc_secure=False,
-                    skip_init_checks=True,  # Skip all health checks - REST-only mode
+                    skip_init_checks=True,
+                    additional_config=AdditionalConfig(
+                        timeout=Timeout(init=60, query=60, insert=180)
+                    ),
+                    headers=config.get("additional_headers", {})
+                )
+                
+                # Async client  
+                async_client = weaviate.use_async_with_custom(
+                    http_host=http_host,
+                    http_port=http_port,
+                    http_secure=False,
+                    grpc_host="localhost",
+                    grpc_port=50051,
+                    grpc_secure=False,
+                    skip_init_checks=True,
                     additional_config=AdditionalConfig(
                         timeout=Timeout(init=60, query=60, insert=180)
                     ),
                     headers=config.get("additional_headers", {})
                 )
             
-            return WeaviateVectorStore(
-                weaviate_client=client,
+            # Create vector store with sync client
+            vector_store = WeaviateVectorStore(
+                weaviate_client=sync_client,
                 index_name=index_name,
                 text_key=config.get("text_key", "content")
             )
+            
+            # Set async client for async operations
+            vector_store._aclient = async_client
+            
+            return vector_store
         
         elif db_type == VectorDBType.PINECONE:
             from llama_index.vector_stores.pinecone import PineconeVectorStore

@@ -2,6 +2,7 @@ import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import axios from 'axios';
 import { Network } from 'vis-network';
+import CourseChat from './CourseChat';
 import './KnowledgeGraph.css';
 
 function KnowledgeGraph() {
@@ -12,6 +13,7 @@ function KnowledgeGraph() {
   const [selectedTopic, setSelectedTopic] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
+  const [activeTab, setActiveTab] = useState('graph');
   const networkInstance = useRef(null);
   const hasRendered = useRef(false);
 
@@ -123,6 +125,18 @@ function KnowledgeGraph() {
         }
       });
 
+      // Add double-click handler to navigate to topic detail
+      network.on('doubleClick', (params) => {
+        if (params.nodes.length > 0) {
+          const nodeId = params.nodes[0];
+          const node = graphData.nodes.find(n => n.id === nodeId);
+          if (node && node.label) {
+            // Navigate to topic detail view
+            navigate(`/course/${courseId}/topic/${encodeURIComponent(node.label)}`);
+          }
+        }
+      });
+
       // Manual resize handler (since autoResize is disabled)
       const handleResize = () => {
         if (networkInstance.current && networkContainer.current) {
@@ -191,53 +205,73 @@ function KnowledgeGraph() {
           ← Back to Courses
         </button>
         <h2>{graphData?.course}</h2>
-      </div>
-
-      <div className="graph-content">
-        <div ref={networkContainer} className="network-canvas"></div>
-
-        <div className="sidebar">
-          <div className="legend card">
-            <h3>Clusters</h3>
-            <div className="legend-items">
-              {graphData?.clusters && Object.keys(graphData.clusters).map(cluster => (
-                <div key={cluster} className={`legend-pill pill-${cluster.toLowerCase()}`}>
-                  {cluster}
-                </div>
-              ))}
-            </div>
-            <hr />
-            <div className="legend-note">
-              <strong style={{color: '#4a90e2'}}>■</strong> Bold border = Starting point
-            </div>
-          </div>
-
-          {selectedTopic && (
-            <div className="topic-details card">
-              <h3>{selectedTopic.label}</h3>
-              <p className="topic-description">{selectedTopic.description}</p>
-
-              <div className="prerequisites">
-                <h4>Prerequisites</h4>
-                {selectedTopic.prerequisites && selectedTopic.prerequisites.length > 0 ? (
-                  <ul>
-                    {selectedTopic.prerequisites.map(prereqId => {
-                      const prereq = graphData.nodes.find(n => n.id === prereqId);
-                      return prereq ? <li key={prereqId}>{prereq.label}</li> : null;
-                    })}
-                  </ul>
-                ) : (
-                  <p>None - This is a foundational topic!</p>
-                )}
-              </div>
-
-              <button className="btn-primary" onClick={handleStartPractice}>
-                Start Practice Session →
-              </button>
-            </div>
-          )}
+        <div className="tabs">
+          <button 
+            className={`tab ${activeTab === 'graph' ? 'active' : ''}`}
+            onClick={() => setActiveTab('graph')}
+          >
+            📊 Knowledge Graph
+          </button>
+          <button 
+            className={`tab ${activeTab === 'chat' ? 'active' : ''}`}
+            onClick={() => setActiveTab('chat')}
+          >
+            💬 Ask Questions
+          </button>
         </div>
       </div>
+
+      {activeTab === 'graph' ? (
+        <div className="graph-content">
+          <div ref={networkContainer} className="network-canvas"></div>
+
+          <div className="sidebar">
+            <div className="legend card">
+              <h3>Clusters</h3>
+              <div className="legend-items">
+                {graphData?.clusters && Object.keys(graphData.clusters).map(cluster => (
+                  <div key={cluster} className={`legend-pill pill-${cluster.toLowerCase()}`}>
+                    {cluster}
+                  </div>
+                ))}
+              </div>
+              <hr />
+              <div className="legend-note">
+                <strong style={{color: '#4a90e2'}}>■</strong> Bold border = Starting point
+              </div>
+            </div>
+
+            {selectedTopic && (
+              <div className="topic-details card">
+                <h3>{selectedTopic.label}</h3>
+                <p className="topic-description">{selectedTopic.description}</p>
+
+                <div className="prerequisites">
+                  <h4>Prerequisites</h4>
+                  {selectedTopic.prerequisites && selectedTopic.prerequisites.length > 0 ? (
+                    <ul>
+                      {selectedTopic.prerequisites.map(prereqId => {
+                        const prereq = graphData.nodes.find(n => n.id === prereqId);
+                        return prereq ? <li key={prereqId}>{prereq.label}</li> : null;
+                      })}
+                    </ul>
+                  ) : (
+                    <p>None - This is a foundational topic!</p>
+                  )}
+                </div>
+
+                <button className="btn-primary" onClick={handleStartPractice}>
+                  Start Practice Session →
+                </button>
+              </div>
+            )}
+          </div>
+        </div>
+      ) : (
+        <div className="chat-view">
+          <CourseChat courseId={courseId} />
+        </div>
+      )}
     </div>
   );
 }

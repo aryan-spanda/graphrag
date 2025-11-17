@@ -10,6 +10,7 @@ pydantic-settings
 
 # Document processing
 docling
+PyPDF2
 
 # LlamaIndex core (required)
 llama-index

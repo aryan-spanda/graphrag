@@ -1426,14 +1426,17 @@ class FlexibleGraphRAGBackend:
     
     async def qa_query(self, query: str) -> Dict[str, Any]:
         """Answer a question using the Q&A system"""
+        import nest_asyncio
+        nest_asyncio.apply()
+        
         start_time = datetime.now()
         logger.info(f"Q&A query started at {start_time.strftime('%H:%M:%S.%f')[:-3]} - Query: '{query}'")
         
         try:
             query_engine = self.system.get_query_engine()
             
-            # Use async methods as recommended by LlamaIndex error message
-            logger.info("Using async query method (aquery) for all LLM providers")
+            # Use async query method
+            logger.info("Using async query method (aquery)")
             response = await query_engine.aquery(query)
             
             end_time = datetime.now()
@@ -1450,14 +1453,17 @@ class FlexibleGraphRAGBackend:
     
     async def query_documents(self, query: str, top_k: int = 10) -> Dict[str, Any]:
         """Query documents with AI-generated answers"""
+        import nest_asyncio
+        nest_asyncio.apply()
+        
         start_time = datetime.now()
         logger.info(f"Document query started at {start_time.strftime('%H:%M:%S.%f')[:-3]} - Query: '{query}'")
         
         try:
             query_engine = self.system.get_query_engine()
             
-            # Use async methods as recommended by LlamaIndex error message
-            logger.info("Using async query method (aquery) for all LLM providers")
+            # Use async query method
+            logger.info("Using async query method (aquery)")
             response = await query_engine.aquery(query)
             
             end_time = datetime.now()

@@ -524,24 +524,27 @@ class HybridSearchSystem:
             logger.info(f"LLM model being used for knowledge graph extraction: {llm_model_name}")
             logger.info(f"Graph database target: {graph_store_type}")                    
             
-            # Use run_in_executor with proper nest_asyncio handling
-            create_graph_index = functools.partial(PropertyGraphIndex.from_documents, **graph_index_kwargs)
-            self.graph_index = await loop.run_in_executor(None, create_graph_index)
+            # Call PropertyGraphIndex.from_documents directly without executor
+            # Using run_in_executor causes "Task got Future attached to a different loop" errors
+            # because it creates tasks in a different thread's event loop
+            self.graph_index = PropertyGraphIndex.from_documents(**graph_index_kwargs)
             
             graph_creation_duration = time.time() - graph_creation_start_time
             logger.info(f"PropertyGraphIndex creation completed in {graph_creation_duration:.2f}s")
             logger.info(f"Knowledge graph extraction finished - entities and relationships stored in {graph_store_type}")
             
             # Add course-specific labels if configured (for multi-course organization)
-            logger.info(f"Checking course label config: course_label='{self.config.course_label}', course_graph_type='{self.config.course_graph_type}'")
+            parent_topic = getattr(self.config, 'parent_topic', None)
+            logger.info(f"Checking course label config: course_label='{self.config.course_label}', course_graph_type='{self.config.course_graph_type}', parent_topic='{parent_topic}'")
             if self.config.course_label and self.config.course_graph_type:
                 try:
                     from neo4j_course_labels import add_course_labels_to_nodes
-                    logger.info(f"Adding course labels: {self.config.course_label}:{self.config.course_graph_type}")
+                    logger.info(f"Adding course labels: {self.config.course_label}:{self.config.course_graph_type} (parent_topic={parent_topic})")
                     label_result = add_course_labels_to_nodes(
                         self.graph_store,
                         self.config.course_label,
-                        self.config.course_graph_type
+                        self.config.course_graph_type,
+                        parent_topic=parent_topic
                     )
                     logger.info(f"Course labeling completed: {label_result}")
                 except Exception as e:
@@ -1509,8 +1512,9 @@ class HybridSearchSystem:
                     logger.info("Neptune Analytics detected: Setting embed_kg_nodes=False to avoid vector index atomicity issues")
                     logger.info("Knowledge graph structure will be created without vector embeddings (use separate VECTOR_DB for embeddings)")
                 
-                create_graph_index = functools.partial(PropertyGraphIndex.from_documents, **graph_kwargs)
-                self.graph_index = await loop.run_in_executor(None, create_graph_index)
+                # Call PropertyGraphIndex.from_documents directly without executor
+                # Using run_in_executor causes "Task got Future attached to a different loop" errors
+                self.graph_index = PropertyGraphIndex.from_documents(**graph_kwargs)
                 
                 graph_creation_duration = time.time() - graph_creation_start_time
                 logger.info(f"PropertyGraphIndex creation completed in {graph_creation_duration:.2f}s")
@@ -1521,11 +1525,13 @@ class HybridSearchSystem:
                 if self.config.course_label and self.config.course_graph_type:
                     try:
                         from neo4j_course_labels import add_course_labels_to_nodes
-                        logger.info(f"Adding course labels: {self.config.course_label}:{self.config.course_graph_type}")
+                        parent_topic = getattr(self.config, 'parent_topic', None)
+                        logger.info(f"Adding course labels: {self.config.course_label}:{self.config.course_graph_type}, parent_topic={parent_topic}")
                         label_result = add_course_labels_to_nodes(
                             self.graph_store,
                             self.config.course_label,
-                            self.config.course_graph_type
+                            self.config.course_graph_type,
+                            parent_topic=parent_topic
                         )
                         logger.info(f"Course labeling completed: {label_result}")
                     except Exception as e:
