@@ -1454,6 +1454,13 @@ class FlexibleGraphRAGBackend:
         logger.info(f"Document query started at {start_time.strftime('%H:%M:%S.%f')[:-3]} - Query: '{query}'")
         
         try:
+            # Ensure async Weaviate client is connected
+            if hasattr(self.system.vector_store, '_aclient'):
+                if not self.system.vector_store._aclient.is_connected():
+                    logger.info("Connecting async Weaviate client...")
+                    await self.system.vector_store._aclient.connect()
+                    logger.info("Async Weaviate client connected")
+            
             query_engine = self.system.get_query_engine()
             
             # Use async query method

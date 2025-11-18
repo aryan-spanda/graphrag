@@ -791,7 +791,7 @@ class HybridSearchSystem:
                     # Use OpenSearch native hybrid search with required parameters
                     from llama_index.core.vector_stores.types import VectorStoreQueryMode
                     opensearch_hybrid_retriever = self.vector_index.as_retriever(
-                        similarity_top_k=10,
+                        similarity_top_k=3,
                         embed_model=self.embed_model,
                         vector_store_query_mode=VectorStoreQueryMode.HYBRID,
                         # Add required parameters for OpenSearch hybrid search
@@ -804,7 +804,7 @@ class HybridSearchSystem:
                     # OpenSearch vector-only mode
                     from llama_index.core.vector_stores.types import VectorStoreQueryMode
                     vector_retriever = self.vector_index.as_retriever(
-                        similarity_top_k=10,
+                        similarity_top_k=3,
                         embed_model=self.embed_model,
                         vector_store_query_mode=VectorStoreQueryMode.DEFAULT  # Pure vector search
                     )
@@ -812,7 +812,7 @@ class HybridSearchSystem:
             else:
                 # Other databases use standard retriever configuration
                 vector_retriever = self.vector_index.as_retriever(
-                    similarity_top_k=10,
+                    similarity_top_k=3,
                     embed_model=self.embed_model
                 )
                 logger.info(f"{self.config.vector_db} vector retriever created")
@@ -871,7 +871,7 @@ class HybridSearchSystem:
         if self.config.enable_knowledge_graph and self.graph_index:
             graph_retriever = self.graph_index.as_retriever(
                 include_text=True,
-                similarity_top_k=5,
+                similarity_top_k=3,
                 # Return original document text from the shared docstore, not knowledge graph extraction results
                 text_qa_template=None,  # Use default template
                 include_metadata=True
@@ -904,7 +904,7 @@ class HybridSearchSystem:
                         logger.info(f"Created OpenSearch retriever with TEXT_SEARCH mode for BM25 fulltext search")
                     else:
                         # Elasticsearch uses strategy-based approach
-                        search_retriever = search_index.as_retriever(similarity_top_k=10)
+                        search_retriever = search_index.as_retriever(similarity_top_k=3)
                         logger.info(f"Created {self.config.search_db} retriever with BM25 scoring for full-text search")
                 # Fallback: try to get documents from vector index docstore  
                 elif self.vector_index and self.vector_index.docstore.docs:
@@ -926,7 +926,7 @@ class HybridSearchSystem:
                         logger.info(f"Created OpenSearch retriever with TEXT_SEARCH mode for BM25 fulltext search (from docstore)")
                     else:
                         # Elasticsearch uses strategy-based approach
-                        search_retriever = search_index.as_retriever(similarity_top_k=10)
+                        search_retriever = search_index.as_retriever(similarity_top_k=3)
                         logger.info(f"Created {self.config.search_db} retriever with BM25 scoring (from docstore)")
                 else:
                     logger.warning(f"No documents available for {self.config.search_db} indexing")
@@ -999,7 +999,7 @@ class HybridSearchSystem:
             self.hybrid_retriever = QueryFusionRetriever(
                 retrievers=retrievers,
                 mode="reciprocal_rerank",
-                similarity_top_k=15,
+                similarity_top_k=5,
                 num_queries=1,
                 use_async=True  # Enable async - dual retriever conflicts are resolved
             )

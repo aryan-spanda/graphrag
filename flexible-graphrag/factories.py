@@ -71,10 +71,25 @@ class LLMFactory:
         
         if provider == LLMProvider.OPENAI:
             from llama_index.llms.openai import OpenAI
+            api_base = config.get("api_base") or config.get("base_url")
+            model_name = config.get("model", "gpt-4o-mini")
+            
+            # For custom OpenAI-compatible endpoints (like vLLM), add model to accepted list
+            if api_base and "openai.com" not in api_base:
+                logger.info(f"Using custom OpenAI-compatible endpoint: {api_base}")
+                # Add custom model to ALL_AVAILABLE_MODELS to bypass validation
+                from llama_index.llms.openai import utils as openai_utils
+                if model_name not in openai_utils.ALL_AVAILABLE_MODELS:
+                    logger.info(f"Adding custom model {model_name} to accepted models list")
+                    # Add model with 16k context window (Llama 3.3 70B limit)
+                    openai_utils.ALL_AVAILABLE_MODELS[model_name] = 16384
+                    openai_utils.CHAT_MODELS[model_name] = 16384
+            
             return OpenAI(
-                model=config.get("model", "gpt-4o-mini"),
+                model=model_name,
                 temperature=config.get("temperature", 0.1),
                 api_key=config.get("api_key"),
+                api_base=api_base,
                 max_tokens=config.get("max_tokens", 4000),
                 request_timeout=config.get("timeout", 120.0)
             )
@@ -130,6 +145,20 @@ class LLMFactory:
         """Create embedding model based on provider"""
         
         logger.info(f"Creating embedding model with provider: {provider}")
+        
+        # Check if GOOGLE_API_KEY is set for Gemini embeddings (fallback for vLLM/OpenAI-compatible endpoints)
+        import os
+        gemini_api_key = os.getenv("GOOGLE_API_KEY") or os.getenv("GEMINI_API_KEY")
+        embedding_model_override = os.getenv("EMBEDDING_MODEL")
+        
+        if gemini_api_key and embedding_model_override and embedding_model_override.startswith("models/"):
+            # Use Gemini for embeddings if Gemini API key is available and model starts with "models/"
+            logger.info(f"Using Gemini for embeddings (model: {embedding_model_override}) with separate API key")
+            from llama_index.embeddings.gemini import GeminiEmbedding
+            return GeminiEmbedding(
+                model_name=embedding_model_override,
+                api_key=gemini_api_key
+            )
         
         if provider in [LLMProvider.OPENAI, LLMProvider.AZURE_OPENAI]:
             if provider == LLMProvider.AZURE_OPENAI:

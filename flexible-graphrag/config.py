@@ -138,7 +138,7 @@ an aristocratic family that rules the planet Caladan, the rainy planet, since 10
     
     # BM25 specific configuration
     bm25_persist_dir: Optional[str] = Field(None, description="Directory to persist BM25 index")
-    bm25_similarity_top_k: int = Field(10, description="Number of top results for BM25 search")
+    bm25_similarity_top_k: int = Field(3, description="Number of top results for BM25 search - reduced to fit 16k context")
     
     # Persistence configuration
     vector_persist_dir: Optional[str] = Field(None, description="Directory to persist vector index")
@@ -175,6 +175,7 @@ an aristocratic family that rules the planet Caladan, the rainy planet, since 10
                 self.llm_config = {
                     "model": os.getenv("OPENAI_MODEL", "gpt-4o-mini"),
                     "api_key": os.getenv("OPENAI_API_KEY"),
+                    "api_base": os.getenv("OPENAI_API_BASE"),  # Support for custom endpoints like vLLM
                     "embedding_model": os.getenv("EMBEDDING_MODEL", "text-embedding-3-small"),
                     "temperature": float(os.getenv("OPENAI_TEMPERATURE", "0.1")),
                     "max_tokens": 4000,
