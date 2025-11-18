@@ -550,6 +550,9 @@ async def chat_with_course(request: ChatRequest):
         
         print(f"[CHAT] Received question for {request.course_id}: {request.message}")
         
+        # Map course_id to course_label format (e.g., "EEE-F111" -> "EEE_F111")
+        course_label = request.course_id.replace("-", "_")
+        
         # Forward to flexible-graphrag backend for query processing
         async with httpx.AsyncClient(timeout=60.0) as client:
             response = await client.post(
@@ -557,7 +560,9 @@ async def chat_with_course(request: ChatRequest):
                 json={
                     "query": request.message,
                     "query_type": "qa",
-                    "top_k": 5
+                    "top_k": 5,
+                    "course_label": course_label,
+                    "course_graph_type": "Materials"  # Query materials graph
                 }
             )
             
